@@ -22,7 +22,7 @@ struct ReAnimeApp: App {
                     .environmentObject(lockManager)
                     .environmentObject(discordRpc)
                     .environmentObject(updateChecker)
-                    .blur(radius: lockManager.isUnlocked ? 0 : 18)
+                    .blur(radius: (!lockManager.isUnlocked || (settings.appLockEnabled && scenePhase != .active)) ? 18 : 0)
 
                 if !lockManager.isUnlocked {
                     LockScreenView()
@@ -46,8 +46,14 @@ struct ReAnimeApp: App {
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .background {
                     lockManager.lockIfNeeded(enabled: settings.appLockEnabled)
-                } else if newPhase == .active && !lockManager.isUnlocked {
-                    lockManager.authenticate()
+                    discordRpc.disconnect()
+                } else if newPhase == .active {
+                    if !lockManager.isUnlocked {
+                        lockManager.authenticate()
+                    }
+                    if settings.discordRpcEnabled {
+                        discordRpc.connect(token: settings.discordToken)
+                    }
                 }
             }
         }

@@ -31,8 +31,10 @@ final class UpdateChecker: ObservableObject {
 
     func checkForUpdates(repo: String) async {
         let trimmedRepo = repo.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedRepo.isEmpty,
+        let repoPattern = #"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"#
+        guard trimmedRepo.range(of: repoPattern, options: .regularExpression) != nil,
               let url = URL(string: "https://api.github.com/repos/\(trimmedRepo)/releases/latest") else {
+            statusMessage = "Invalid GitHub repo format (use owner/repo)."
             return
         }
 
@@ -54,10 +56,11 @@ final class UpdateChecker: ObservableObject {
             let remoteVersion = release.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
             self.latestVersion = remoteVersion
             self.releaseNotes = release.body
-            self.releasePageURL = URL(string: release.html_url)
+            self.releasePageURL = URL(string: release.html_url).flatMap { $0.scheme?.lowercased() == "https" ? $0 : nil }
             self.ipaDownloadURL = release.assets
                 .first(where: { $0.name.lowercased().hasSuffix(".ipa") })
                 .flatMap { URL(string: $0.browser_download_url) }
+                .flatMap { $0.scheme?.lowercased() == "https" ? $0 : nil }
 
             if isVersion(remoteVersion, newerThan: currentVersion) {
                 self.updateAvailable = true

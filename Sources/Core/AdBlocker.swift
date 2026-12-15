@@ -6,6 +6,7 @@ import WebKit
 final class AdBlocker {
     static let shared = AdBlocker()
     private let ruleListIdentifier = "com.reanime.companion.adblock.v2"
+    private var cachedRuleList: WKContentRuleList?
 
     private let allowedDomains = [
         "*reanime.to", "*reanime.cz", "*flixcloud.cc",
@@ -44,15 +45,30 @@ final class AdBlocker {
     }
 
     func loadRuleList(completion: @escaping (WKContentRuleList?) -> Void) {
-        WKContentRuleListStore.default().compileContentRuleList(
-            forIdentifier: ruleListIdentifier,
-            encodedContentRuleList: rulesJSON
-        ) { ruleList, error in
-            if let error {
-                print("[AdBlocker] Failed to compile content rules: \(error.localizedDescription)")
+        if let cached = cachedRuleList {
+            completion(cached)
+            return
+        }
+
+        WKContentRuleListStore.default().lookUpContentRuleList(forIdentifier: ruleListIdentifier) { [weak self] existing, _ in
+            if let existing {
+                self?.cachedRuleList = existing
+                DispatchQueue.main.async { completion(existing) }
+                return
             }
-            DispatchQueue.main.async {
-                completion(ruleList)
+
+            guard let self else { return }
+            WKContentRuleListStore.default().compileContentRuleList(
+                forIdentifier: self.ruleListIdentifier,
+                encodedContentRuleList: self.rulesJSON
+            ) { ruleList, error in
+                if let error {
+                    print("[AdBlocker] Failed to compile content rules: \(error.localizedDescription)")
+                }
+                self.cachedRuleList = ruleList
+                DispatchQueue.main.async {
+                    completion(ruleList)
+                }
             }
         }
     }

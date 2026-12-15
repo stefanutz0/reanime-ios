@@ -81,7 +81,7 @@ struct ContentView: View {
 
             Spacer()
 
-            Button(action: { webController.load(urlString: settings.baseURL) }) {
+            Button(action: { webController.load(urlString: settings.resolvedURL.absoluteString) }) {
                 Image(systemName: "house.fill")
             }
 

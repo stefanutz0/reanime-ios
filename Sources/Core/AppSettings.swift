@@ -15,17 +15,42 @@ enum ReAnimeMirror: String, CaseIterable, Identifiable {
 }
 
 final class AppSettings: ObservableObject {
+    private static let legacyDiscordTokenKey = "reanime.discordToken"
+    private static let keychainDiscordAccount = "discord.user.token"
+
     @AppStorage("reanime.baseURL") var baseURL: String = ReAnimeMirror.primary.rawValue
     @AppStorage("reanime.adBlockEnabled") var adBlockEnabled: Bool = true
     @AppStorage("reanime.appLockEnabled") var appLockEnabled: Bool = false
     @AppStorage("reanime.showBottomBar") var showBottomBar: Bool = true
     @AppStorage("reanime.playerGesturesEnabled") var playerGesturesEnabled: Bool = true
     @AppStorage("reanime.discordRpcEnabled") var discordRpcEnabled: Bool = false
-    @AppStorage("reanime.discordToken") var discordToken: String = ""
     @AppStorage("reanime.githubRepo") var githubRepo: String = "stefanutz0/reanime-ios"
 
+    @Published var discordToken: String {
+        didSet {
+            KeychainHelper.save(discordToken, account: Self.keychainDiscordAccount)
+        }
+    }
+
+    init() {
+        // Migrate any legacy plaintext UserDefaults token into Keychain and wipe it
+        if let legacy = UserDefaults.standard.string(forKey: Self.legacyDiscordTokenKey), !legacy.isEmpty {
+            KeychainHelper.save(legacy, account: Self.keychainDiscordAccount)
+            UserDefaults.standard.removeObject(forKey: Self.legacyDiscordTokenKey)
+            self.discordToken = legacy
+        } else {
+            self.discordToken = KeychainHelper.read(account: Self.keychainDiscordAccount)
+        }
+    }
+
+    /// Enforces https:// and a valid host, preventing arbitrary scheme injection.
     var resolvedURL: URL {
-        URL(string: baseURL.trimmingCharacters(in: .whitespacesAndNewlines))
-            ?? URL(string: ReAnimeMirror.primary.rawValue)!
+        let trimmed = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let url = URL(string: trimmed),
+           url.scheme?.lowercased() == "https",
+           let host = url.host, !host.isEmpty {
+            return url
+        }
+        return URL(string: ReAnimeMirror.primary.rawValue)!
     }
 }

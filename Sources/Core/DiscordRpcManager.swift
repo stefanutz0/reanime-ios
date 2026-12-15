@@ -1,6 +1,7 @@
 import Foundation
 
-/// Lightweight native Swift Discord Gateway WebSocket client for Rich Presence ("Watching").
+/// Lightweight native Swift Discord Gateway WebSocket client for Rich Presence ("Watching"),
+/// with safe heartbeat serialization and exponential-backoff auto-reconnect.
 @MainActor
 final class DiscordRpcManager: ObservableObject {
     @Published var isConnected = false
@@ -9,8 +10,11 @@ final class DiscordRpcManager: ObservableObject {
     private var webSocketTask: URLSessionWebSocketTask?
     private var heartbeatTask: Task<Void, Never>?
     private var receiveTask: Task<Void, Never>?
+    private var reconnectTask: Task<Void, Never>?
     private var lastSequence: Int?
     private var activeToken: String = ""
+    private var shouldStayConnected = false
+    private var reconnectAttempt = 0
 
     private var currentTitle: String = ""
     private var currentEpisode: String = ""
@@ -24,26 +28,27 @@ final class DiscordRpcManager: ObservableObject {
         }
         if isConnected && activeToken == trimmed { return }
 
-        disconnect()
+        disconnect(keepIntent: true)
         activeToken = trimmed
-        statusText = "Connecting..."
-
-        guard let url = URL(string: "wss://gateway.discord.gg/?v=10&encoding=json") else { return }
-        let task = URLSession.shared.webSocketTask(with: url)
-        self.webSocketTask = task
-        task.resume()
-        listen()
+        shouldStayConnected = true
+        openSocket()
     }
 
-    func disconnect() {
+    func disconnect(keepIntent: Bool = false) {
+        if !keepIntent {
+            shouldStayConnected = false
+            reconnectAttempt = 0
+        }
+        reconnectTask?.cancel()
         heartbeatTask?.cancel()
         receiveTask?.cancel()
+        reconnectTask = nil
         heartbeatTask = nil
         receiveTask = nil
         webSocketTask?.cancel(with: .goingAway, reason: nil)
         webSocketTask = nil
         isConnected = false
-        statusText = "Disconnected"
+        statusText = keepIntent ? "Reconnecting..." : "Disconnected"
     }
 
     func updateWatchState(watching: Bool, title: String, episode: String) {
@@ -52,6 +57,28 @@ final class DiscordRpcManager: ObservableObject {
         self.currentEpisode = episode
         guard isConnected else { return }
         sendPresence()
+    }
+
+    private func openSocket() {
+        statusText = "Connecting..."
+        guard let url = URL(string: "wss://gateway.discord.gg/?v=10&encoding=json") else { return }
+        let task = URLSession.shared.webSocketTask(with: url)
+        self.webSocketTask = task
+        task.resume()
+        listen()
+    }
+
+    private func scheduleReconnect() {
+        guard shouldStayConnected, !activeToken.isEmpty else { return }
+        disconnect(keepIntent: true)
+        reconnectAttempt = min(reconnectAttempt + 1, 5)
+        let delaySeconds = pow(2.0, Double(reconnectAttempt))
+        statusText = "Reconnecting in \(Int(delaySeconds))s..."
+        reconnectTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delaySeconds * 1_000_000_000))
+            guard let self, !Task.isCancelled, self.shouldStayConnected else { return }
+            self.openSocket()
+        }
     }
 
     private func listen() {
@@ -64,7 +91,7 @@ final class DiscordRpcManager: ObservableObject {
                     }
                 } catch {
                     self.isConnected = false
-                    self.statusText = "Disconnected"
+                    self.scheduleReconnect()
                     break
                 }
             }
@@ -90,9 +117,12 @@ final class DiscordRpcManager: ObservableObject {
         case 0: // Dispatch
             if let t = json["t"] as? String, t == "READY" {
                 isConnected = true
+                reconnectAttempt = 0
                 statusText = "Connected"
                 sendPresence()
             }
+        case 7, 9: // Reconnect / Invalid Session
+            scheduleReconnect()
         default:
             break
         }
@@ -104,7 +134,9 @@ final class DiscordRpcManager: ObservableObject {
             while let self, !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: UInt64(intervalSeconds * 1_000_000_000))
                 guard !Task.isCancelled else { break }
-                let payload: [String: Any] = ["op": 1, "d": self.lastSequence as Any]
+                // Safe NSNull fallback prevents JSONSerialization crash when lastSequence is nil
+                let seqValue: Any = self.lastSequence ?? NSNull()
+                let payload: [String: Any] = ["op": 1, "d": seqValue]
                 self.sendJSON(payload)
             }
         }
@@ -152,7 +184,8 @@ final class DiscordRpcManager: ObservableObject {
     }
 
     private func sendJSON(_ dict: [String: Any]) {
-        guard let data = try? JSONSerialization.data(withJSONObject: dict),
+        guard JSONSerialization.isValidJSONObject(dict),
+              let data = try? JSONSerialization.data(withJSONObject: dict),
               let str = String(data: data, encoding: .utf8) else { return }
         webSocketTask?.send(.string(str)) { _ in }
     }

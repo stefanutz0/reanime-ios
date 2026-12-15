@@ -120,6 +120,7 @@ struct ReAnimeWebView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
+        coordinator.invalidateObservations()
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "reanimeBridge")
     }
 
@@ -127,9 +128,17 @@ struct ReAnimeWebView: UIViewRepresentable {
         var parent: ReAnimeWebView
         private var progressObservation: NSKeyValueObservation?
         private var titleObservation: NSKeyValueObservation?
+        private var lastCrashReloadAt: Date = .distantPast
 
         init(_ parent: ReAnimeWebView) {
             self.parent = parent
+        }
+
+        func invalidateObservations() {
+            progressObservation?.invalidate()
+            titleObservation?.invalidate()
+            progressObservation = nil
+            titleObservation = nil
         }
 
         func observe(webView: WKWebView) {
@@ -148,8 +157,18 @@ struct ReAnimeWebView: UIViewRepresentable {
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            // Security: only accept bridge messages from the main frame on trusted Re:ANIME hosts
             guard message.name == "reanimeBridge",
-                  let body = message.body as? [String: Any],
+                  message.frameInfo.isMainFrame else { return }
+
+            let originHost = message.frameInfo.securityOrigin.host.lowercased()
+            let allowedHost = parent.url.host?.lowercased() ?? ""
+            let trustedHosts = [allowedHost, "reanime.to", "reanime.cz"].filter { !$0.isEmpty }
+            guard trustedHosts.contains(where: { originHost == $0 || originHost.hasSuffix("." + $0) }) else {
+                return
+            }
+
+            guard let body = message.body as? [String: Any],
                   let type = body["type"] as? String,
                   let payload = body["payload"] as? [String: Any] else { return }
 
@@ -173,9 +192,6 @@ struct ReAnimeWebView: UIViewRepresentable {
 
         @objc func handleRefresh(_ sender: UIRefreshControl) {
             parent.controller.reload()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                sender.endRefreshing()
-            }
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -185,11 +201,35 @@ struct ReAnimeWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            webView.scrollView.refreshControl?.endRefreshing()
             Task { @MainActor in
                 parent.controller.isLoading = false
                 parent.controller.canGoBack = webView.canGoBack
                 parent.controller.canGoForward = webView.canGoForward
                 parent.controller.currentURL = webView.url
+            }
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            webView.scrollView.refreshControl?.endRefreshing()
+            Task { @MainActor in
+                parent.controller.isLoading = false
+            }
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            webView.scrollView.refreshControl?.endRefreshing()
+            Task { @MainActor in
+                parent.controller.isLoading = false
+            }
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            // Auto-recover from iOS memory-pressure WebContent termination (throttled to avoid loops)
+            let now = Date()
+            if now.timeIntervalSince(lastCrashReloadAt) > 3.0 {
+                lastCrashReloadAt = now
+                webView.reload()
             }
         }
 

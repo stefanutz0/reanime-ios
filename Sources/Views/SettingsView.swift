@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var newAccountName = ""
     @State private var showAddAccount = false
     @State private var showClearedAlert = false
+    @State private var customURLDraft = ""
 
     private let limeAccent = Color(red: 132/255, green: 204/255, blue: 22/255)
 
@@ -67,10 +68,20 @@ struct SettingsView: View {
                         }
                     }
 
-                    TextField("Custom Mirror URL", text: $settings.baseURL)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                    HStack {
+                        TextField("Custom Mirror URL (https://...)", text: $customURLDraft)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .onAppear { customURLDraft = settings.baseURL }
+                            .onSubmit {
+                                settings.baseURL = customURLDraft
+                            }
+                        Button("Apply") {
+                            settings.baseURL = customURLDraft
+                        }
+                        .foregroundStyle(limeAccent)
+                    }
                 }
 
                 Section("Playback & Blocking") {
@@ -153,7 +164,7 @@ struct SettingsView: View {
                 }
 
                 Section("About") {
-                    LabeledContent("Version", value: "0.2.0")
+                    LabeledContent("Version", value: updateChecker.currentVersion)
                     LabeledContent("License", value: "GPL-3.0 Open Source")
                 }
             }

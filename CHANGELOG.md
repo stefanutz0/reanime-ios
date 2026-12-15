@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.3.0] - 2026-12-15
+### Security
+- **iOS Keychain Storage (`KeychainHelper.swift`)**: Moved `discordToken` out of plaintext `UserDefaults` into encrypted iOS Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`) with automatic legacy migration.
+- **Origin-Validated JS Bridge**: Restricted `reanimeBridge` (`WKScriptMessageHandler`) to `isMainFrame` and trusted Re:ANIME hosts (`reanime.to`, `reanime.cz`, active mirror).
+- **HTTPS Scheme Enforcement**: Validated custom mirror URLs and GitHub Release download URLs to `https://` only, and validated `owner/repo` format in `UpdateChecker`.
+- **Tightened ATS**: Switched `NSAllowsArbitraryLoads` to `NSAllowsArbitraryLoadsInWebContent` so native `URLSession` calls strictly enforce TLS.
+- **App Switcher Privacy Blur**: Blurs the app immediately on `.inactive` (before iOS captures the App Switcher snapshot) and guards against duplicate Face ID prompts.
+- **GitHub Actions Permissions**: Added explicit `permissions: contents: write` to `.github/workflows/build-ipa.yml` for reliable Release publishing.
+
+### Reliability & UX
+- **Discord RPC Crash Fix & Auto-Reconnect**: Fixed `JSONSerialization` crash when `lastSequence` is `nil` (`NSNull()`), added exponential-backoff auto-reconnect (`op: 7`/`op: 9`), and clean background/foreground lifecycle handling.
+- **WebView Crash Recovery**: Implemented `webViewWebContentProcessDidTerminate` to auto-reload on iOS memory-pressure kills, plus proper KVO cleanup and pull-to-refresh completion.
+- **AdBlocker Rule Cache**: Uses `lookUpContentRuleList` + in-memory cache so rules attach immediately without recompiling on every launch.
+- **1024×1024 iOS App Icon**: Added `Resources/Assets.xcassets/AppIcon.appiconset` with custom OLED-dark + neon-lime icon.
+- **Settings Polish**: Fixed custom mirror typing bug (draft state + Apply button), synced version label dynamically, and matched `LockScreenView` to the OLED + lime theme.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added
