@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.4.0] - 2026-12-15
+### UI Overhaul
+- **Native Floating Tab Bar**: Replaced the browser-style `< > ↻` bottom bar with a sleek floating OLED glass tab dock (`Home`, `Search`, `Watchlist`, `Schedule`, `Settings`) with neon lime (`#84cc16`) active state.
+- **Direct `/home` Launch**: Opens straight into the Re:ANIME anime catalog instead of the landing page.
+- **Contextual Floating PiP Pill**: Shows a clean lime `PiP` pill only when actively watching an episode (`/watch/<slug>`).
+- **Unified Lime Tint**: Applied neon lime (`#84cc16`) tint across Settings and sheets instead of default iOS blue.
+
 ## [0.3.0] - 2026-12-15
 ### Security
 - **iOS Keychain Storage (`KeychainHelper.swift`)**: Moved `discordToken` out of plaintext `UserDefaults` into encrypted iOS Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`) with automatic legacy migration.

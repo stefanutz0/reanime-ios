@@ -43,8 +43,22 @@ final class AppSettings: ObservableObject {
         }
     }
 
-    /// Enforces https:// and a valid host, preventing arbitrary scheme injection.
+    /// Enforces https:// and a valid host, and defaults root domain to /home
+    /// so the app opens straight into the anime catalog instead of the landing page.
     var resolvedURL: URL {
+        let trimmed = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let url = URL(string: trimmed),
+           url.scheme?.lowercased() == "https",
+           let host = url.host, !host.isEmpty {
+            if url.path.isEmpty || url.path == "/" {
+                return url.appendingPathComponent("home")
+            }
+            return url
+        }
+        return URL(string: ReAnimeMirror.primary.rawValue + "/home")!
+    }
+
+    var originURL: URL {
         let trimmed = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         if let url = URL(string: trimmed),
            url.scheme?.lowercased() == "https",
