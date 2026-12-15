@@ -17,6 +17,7 @@ enum ReAnimeMirror: String, CaseIterable, Identifiable {
 final class AppSettings: ObservableObject {
     private static let legacyDiscordTokenKey = "reanime.discordToken"
     private static let keychainDiscordAccount = "discord.user.token"
+    private static let keychainGitHubAccount = "github.pat.token"
 
     @AppStorage("reanime.baseURL") var baseURL: String = ReAnimeMirror.primary.rawValue
     @AppStorage("reanime.adBlockEnabled") var adBlockEnabled: Bool = true
@@ -32,6 +33,12 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    @Published var githubToken: String {
+        didSet {
+            KeychainHelper.save(githubToken, account: Self.keychainGitHubAccount)
+        }
+    }
+
     init() {
         // Migrate any legacy plaintext UserDefaults token into Keychain and wipe it
         if let legacy = UserDefaults.standard.string(forKey: Self.legacyDiscordTokenKey), !legacy.isEmpty {
@@ -41,6 +48,7 @@ final class AppSettings: ObservableObject {
         } else {
             self.discordToken = KeychainHelper.read(account: Self.keychainDiscordAccount)
         }
+        self.githubToken = KeychainHelper.read(account: Self.keychainGitHubAccount)
     }
 
     /// Enforces https:// and a valid host, and defaults root domain to /home

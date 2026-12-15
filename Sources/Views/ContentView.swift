@@ -134,6 +134,14 @@ struct ContentView: View {
                 .environmentObject(updateChecker)
                 .tint(limeAccent)
         }
+        .alert("Update v\(updateChecker.latestVersion ?? "") Available", isPresented: $updateChecker.showUpdatePopup) {
+            Button("Update Now") {
+                updateChecker.triggerInstall()
+            }
+            Button("Later", role: .cancel) {}
+        } message: {
+            Text("A new version of Re:ANIME Companion is ready to install.")
+        }
     }
 
     private var nativeTabBar: some View {

@@ -133,6 +133,10 @@ struct SettingsView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
 
+                    SecureField("GitHub Token (optional, for private repo)", text: $settings.githubToken)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+
                     if updateChecker.updateAvailable {
                         Button {
                             updateChecker.triggerInstall()
@@ -144,7 +148,7 @@ struct SettingsView: View {
 
                     Button {
                         Task {
-                            await updateChecker.checkForUpdates(repo: settings.githubRepo)
+                            await updateChecker.checkForUpdates(repo: settings.githubRepo, token: settings.githubToken)
                         }
                     } label: {
                         HStack {

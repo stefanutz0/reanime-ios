@@ -40,7 +40,7 @@ struct ReAnimeApp: App {
                     discordRpc.connect(token: settings.discordToken)
                 }
                 Task {
-                    await updateChecker.checkForUpdates(repo: settings.githubRepo)
+                    await updateChecker.checkForUpdates(repo: settings.githubRepo, token: settings.githubToken)
                 }
             }
             .onChange(of: scenePhase) { _, newPhase in
