@@ -24,8 +24,44 @@ enum ReAnimePlayerScript {
                 } catch (_) {}
             };
 
-            // 1. Mobile ergonomics & inline/PiP video enforcement
+            // 1. Block JS popups/click-hijacks + mobile ergonomics + hide duplicate site bottom nav
+            try { window.open = function() { return null; }; } catch (_) {}
             document.documentElement.style.webkitTouchCallout = 'none';
+
+            if (window === window.top) {
+                const style = document.createElement('style');
+                style.textContent = `
+                    /* Hide Re:ANIME's duplicate mobile bottom nav bar so only our native dock shows */
+                    nav.fixed.bottom-0,
+                    div.fixed.bottom-0.inset-x-0,
+                    footer + nav,
+                    [class*="bottom-nav"],
+                    [class*="mobile-nav"] {
+                        display: none !important;
+                    }
+                    body {
+                        padding-bottom: 88px !important;
+                    }
+                `;
+                document.head.appendChild(style);
+
+                // Fallback DOM sweep for any fixed bottom bar with HOME/SEARCH/SCHEDULE links
+                const hideSiteBottomBar = () => {
+                    document.querySelectorAll('nav, div').forEach(el => {
+                        if (el.id === '__reanime_ios_hud') return;
+                        const cs = getComputedStyle(el);
+                        if (cs.position === 'fixed' && parseFloat(cs.bottom) <= 4 && el.offsetHeight > 40 && el.offsetHeight < 95) {
+                            const txt = (el.innerText || '').toUpperCase();
+                            if (txt.includes('HOME') && txt.includes('SEARCH') && txt.includes('SCHEDULE')) {
+                                el.style.setProperty('display', 'none', 'important');
+                            }
+                        }
+                    });
+                };
+                hideSiteBottomBar();
+                setInterval(hideSiteBottomBar, 1500);
+            }
+
             const patchVideos = () => {
                 document.querySelectorAll('video').forEach(v => {
                     v.setAttribute('playsinline', '');

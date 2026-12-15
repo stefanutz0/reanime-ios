@@ -243,11 +243,17 @@ struct ReAnimeWebView: UIViewRepresentable {
                 return
             }
 
-            if parent.adBlockEnabled,
-               let baseHost = parent.url.host?.lowercased(),
-               AdBlocker.shared.shouldBlockNavigation(url: targetURL, allowedBaseHost: baseHost) {
-                decisionHandler(.cancel)
-                return
+            if parent.adBlockEnabled, let baseHost = parent.url.host?.lowercased() {
+                let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
+                if isMainFrame {
+                    if AdBlocker.shared.shouldBlockMainFrameNavigation(url: targetURL, allowedBaseHost: baseHost) {
+                        decisionHandler(.cancel)
+                        return
+                    }
+                } else if AdBlocker.shared.shouldBlockNavigation(url: targetURL, allowedBaseHost: baseHost) {
+                    decisionHandler(.cancel)
+                    return
+                }
             }
 
             decisionHandler(.allow)
@@ -259,9 +265,10 @@ struct ReAnimeWebView: UIViewRepresentable {
             for navigationAction: WKNavigationAction,
             windowFeatures: WKWindowFeatures
         ) -> WKWebView? {
+            // Strictly drop ALL third-party popups (e.g. casino click-hijacks from video player)
             if let url = navigationAction.request.url {
                 let baseHost = parent.url.host?.lowercased() ?? ""
-                if !parent.adBlockEnabled || !AdBlocker.shared.shouldBlockNavigation(url: url, allowedBaseHost: baseHost) {
+                if !parent.adBlockEnabled || !AdBlocker.shared.shouldBlockMainFrameNavigation(url: url, allowedBaseHost: baseHost) {
                     webView.load(navigationAction.request)
                 }
             }

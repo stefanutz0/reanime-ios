@@ -73,6 +73,28 @@ final class AdBlocker {
         }
     }
 
+    /// Strict allowlist for main-frame navigations & popups:
+    /// blocks 100% of third-party casino/pop-under redirects while allowing
+    /// Re:ANIME mirrors, Cloudflare challenges, and OAuth login flows.
+    func shouldBlockMainFrameNavigation(url: URL, allowedBaseHost: String) -> Bool {
+        guard let host = url.host?.lowercased(), !host.isEmpty else { return false }
+
+        let allowedMainHosts = [
+            allowedBaseHost,
+            "reanime.to",
+            "reanime.cz",
+            "challenges.cloudflare.com",
+            "accounts.google.com",
+            "discord.com",
+            "anilist.co"
+        ].filter { !$0.isEmpty }
+
+        if allowedMainHosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) {
+            return false
+        }
+        return true
+    }
+
     func shouldBlockNavigation(url: URL, allowedBaseHost: String) -> Bool {
         guard let host = url.host?.lowercased() else { return false }
 
@@ -85,7 +107,7 @@ final class AdBlocker {
         let blockedKeywords = [
             "doubleclick", "popads", "popcash", "propellerads",
             "exoclick", "adsterra", "clickadu", "monetag", "hilltopads",
-            "juicyads", "trafficjunky", "acscdn", "dtscout"
+            "juicyads", "trafficjunky", "acscdn", "dtscout", "casino", "bet"
         ]
         return blockedKeywords.contains(where: { host.contains($0) })
     }
