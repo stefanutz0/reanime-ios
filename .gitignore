@@ -1,0 +1,14 @@
+# Xcode & Swift
+*.xcodeproj/
+*.xcworkspace/
+build/
+DerivedData/
+.swiftpm/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# macOS / Windows
+.DS_Store
+Thumbs.db
+Desktop.ini
