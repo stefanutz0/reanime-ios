@@ -44,23 +44,26 @@ final class AccountManager: ObservableObject {
     }
 
     init() {
+        let loadedProfiles: [AccountProfile]
         if let data = UserDefaults.standard.data(forKey: profilesKey),
            let decoded = try? JSONDecoder().decode([AccountProfile].self, from: data),
            !decoded.isEmpty {
-            self.profiles = decoded
+            loadedProfiles = decoded
         } else {
-            let defaultProfile = AccountProfile(name: "Main Account")
-            self.profiles = [defaultProfile]
+            loadedProfiles = [AccountProfile(name: "Main Account")]
         }
 
+        let initialActiveID: UUID
         if let savedID = UserDefaults.standard.string(forKey: activeIDKey),
            let uuid = UUID(uuidString: savedID),
-           self.profiles.contains(where: { $0.id == uuid }) {
-            self.activeProfileID = uuid
+           loadedProfiles.contains(where: { $0.id == uuid }) {
+            initialActiveID = uuid
         } else {
-            self.activeProfileID = self.profiles[0].id
+            initialActiveID = loadedProfiles[0].id
         }
 
+        self.profiles = loadedProfiles
+        self.activeProfileID = initialActiveID
         persist()
     }
 
